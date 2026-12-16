@@ -178,7 +178,8 @@ module.exports = {
 			let entry;
 			if (data.length == 1) entry = data[0];
 			if (data.length > 1) entry = data[Math.floor(Math.random() * data.length)];
-			let response = `${entry.botbr.name} - ${entry.title} :: ${entry.profile_url}`;
+			let authors = entry.authors_display || entry.botbr.name;
+			let response = `${authors} - ${entry.title} :: ${entry.profile_url}`;
 			bot.say(info.channel, response);
 		}).catch(error => {
 			bot.say(info.channel, `String "${title}" does not match entry %title%;`);
@@ -193,7 +194,8 @@ module.exports = {
 		let id = words.slice(1).join(' ');
 		let p = botb_api.request(`entry/load/${id}/`);
 		p.then(data => {
-			bot.say(info.channel, `${data.botbr.name} -- ${data.title} :: Σ${data.score} ${data.rank}${data.rank_suffix} ${data.format_token} :: ${data.datetime} :: ${data.profile_url}`);
+			let authors = data.authors_display || data.botbr.name;
+			bot.say(info.channel, `${authors} -- ${data.title} :: Σ${data.score} ${data.rank}${data.rank_suffix} ${data.format_token} :: ${data.datetime} :: ${data.profile_url}`);
 		}).catch(error => {
 			bot.say(info.channel, `Integer "${id}" is an invalid entry id`);
 		});
