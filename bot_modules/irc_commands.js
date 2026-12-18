@@ -160,6 +160,41 @@ module.exports = {
 	},
 
 	/**
+	 *	entru
+	 *
+	 */
+	entru: (info, words) => {
+		let title = words.slice(1).join(' ');
+		let p;
+		if (typeof title === 'undefined' || title.length < 2) {
+			p = botb_api.request(`entry/random`);
+		} else {
+			p = botb_api.request(`entry/search/${encodeURIComponent(title)}`);
+		}
+
+		p.then(data => {
+			if (data.length == 0) throw "No entry data returned!";
+			var entry;
+			if (data.length == 1) entry = data[0];
+			if (data.length > 1) {
+				let minimum = 1000; // just making sure
+				for (let e of data) {
+					let match = e.title.replace(title, "").length;
+					if (match < minimum) {
+						minimum = match;
+						entry = e;
+					}
+				}
+			}
+			let authors = entry.authors_display || entry.botbr.name;
+			let response = `${authors} - ${entry.title} :: ${entry.profile_url}`;
+			bot.say(info.channel, response);
+		}).catch(error => {
+			bot.say(info.channel, `String "${title}" does not match entry %title%;`);
+		});
+	},
+	
+	/**
 	 *	entry
 	 *
 	 */
@@ -171,27 +206,11 @@ module.exports = {
 		} else {
 			p = botb_api.request(`entry/search/${encodeURIComponent(title)}`);
 		}
-
 		p.then(data => {
 			if (data.length == 0) throw "No entry data returned!";
-
-			var entry;
-
+			let entry;
 			if (data.length == 1) entry = data[0];
-
-			if (data.length > 1) {
-				let minimum = 1000; // just making sure
-
-				for (let e of data) {
-					let match = e.title.replace(title, "").length;
-
-					if (match < minimum) {
-						minimum = match;
-						entry = e;
-					}
-				}
-			}
-
+			if (data.length > 1) entry = data[Math.floor(Math.random() * data.length)];
 			let authors = entry.authors_display || entry.botbr.name;
 			let response = `${authors} - ${entry.title} :: ${entry.profile_url}`;
 			bot.say(info.channel, response);
