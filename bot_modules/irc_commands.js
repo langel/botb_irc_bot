@@ -1,5 +1,5 @@
 var https = require('https');
-var querystring = require('querystring');
+var fetch = require('cross-fetch');
 var math = require('mathjs');
 
 var bot = require('./irc_bot.js');
@@ -7,7 +7,6 @@ var botb_api = require('./botb_api.js');
 var config = require('./config.js');
 var kudos = require('./irc_kudos.js');
 var memory = require('./memory.js');
-var request = require('request');
 var ultrachord = require('./irc_ultrachord.js');
 var util = require('./util.js');
 
@@ -44,6 +43,13 @@ function get_xhb_type(cover_art_url) {  // battle/current does not return hours 
 module.exports = {
 	url_regex: url_regex,
 	get_xhb_type: get_xhb_type,
+	/**
+	 * agenda; returns link to battle agenda (xhbs)
+	 *
+	 */
+	agenda: (info, words) => {
+		bot.say(info.channel, 'https://blower5.github.io/botbspeedagenda/');
+	},
 	/**
 	 *	battle
 	 *
@@ -186,7 +192,8 @@ module.exports = {
 				}
 			}
 
-			let response = `${entry.botbr.name} - ${entry.title} :: ${entry.profile_url}`;
+			let authors = entry.authors_display || entry.botbr.name;
+			let response = `${authors} - ${entry.title} :: ${entry.profile_url}`;
 			bot.say(info.channel, response);
 		}).catch(error => {
 			bot.say(info.channel, `String "${title}" does not match entry %title%;`);
@@ -201,7 +208,8 @@ module.exports = {
 		let id = words.slice(1).join(' ');
 		let p = botb_api.request(`entry/load/${id}/`);
 		p.then(data => {
-			bot.say(info.channel, `${data.botbr.name} -- ${data.title} :: Σ${data.score} ${data.rank}${data.rank_suffix} ${data.format_token} :: ${data.datetime} :: ${data.profile_url}`);
+			let authors = data.authors_display || data.botbr.name;
+			bot.say(info.channel, `${authors} -- ${data.title} :: Σ${data.score} ${data.rank}${data.rank_suffix} ${data.format_token} :: ${data.datetime} :: ${data.profile_url}`);
 		}).catch(error => {
 			bot.say(info.channel, `Integer "${id}" is an invalid entry id`);
 		});
@@ -253,6 +261,7 @@ module.exports = {
 		let prefix = config.command_prefix;
 		let usage = 'Usage:';
 		let command_help_text = {
+			agenda:     `${usage} ${prefix}agenda | Returns the link to our XHB agenda for the upcoming week.`,
 			battle:     `${usage} ${prefix}battle | Returns a list of the current battles taking place.`,
 			botbr:      `${usage} ${prefix}botbr <botbr> | Returns information about BotBrs whose name matched the query.`,
 			calc:       `${usage} ${prefix}calc | Calculates math formulas for you, so you don't have to use your brain.`,
@@ -678,7 +687,12 @@ module.exports = {
 	 */
 	update_ip: (info, word) => {
 		// get public facing ip from free service
-		request('http://ipinfo.io/ip', (error, response, body) => {
+		fetch('https://ipinfo.io/ip').then(response => {
+			if (!response.ok) {
+				throw new Error(`IP lookup failed with status ${response.status}`);
+			}
+			return response.text();
+		}).then(body => {
 			let host_domain = `${body.trim()}:${config.http.port}`;
 			memory.set('host_domain', host_domain);
 			console.log(`host domain ${host_domain} saved to memory`);
@@ -692,6 +706,9 @@ module.exports = {
 				console.log(response);
 				bot.say(info.channel, response);
 			});
+		}).catch(error => {
+			console.log(error);
+			bot.say(info.channel, 'unable to determine public IP');
 		});
 	},
 
@@ -721,7 +738,7 @@ module.exports = {
 		// matching a search query, using jangler's API key
 		let req_url = 'https://www.googleapis.com/youtube/v3/search?key=' +
 			'AIzaSyDR5xOXOViVLMUyWWJM1iQefTaRiKkJfqs&part=id&maxResults=1&q=' +
-			querystring.escape(words.slice(1).join(' ')) + '&type=video';
+			encodeURIComponent(words.slice(1).join(' ')) + '&type=video';
 		https.request(req_url, resp => {
 			resp.on('data', data => {
 				// parse API response and give video URL (if video exists)
